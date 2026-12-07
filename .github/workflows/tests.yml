@@ -1,0 +1,37 @@
+name: Validate exported models and dashboard
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v test_project
+      - run: python -m py_compile app.py inference.py
+      - run: |
+          python - <<'PY'
+          import ast, json
+          from pathlib import Path
+          notebook = json.loads(Path('training/train_and_export.ipynb').read_text())
+          for cell in notebook['cells']:
+              if cell['cell_type'] == 'code':
+                  source = ''.join(cell['source'])
+                  if not source.startswith('%pip '):
+                      ast.parse(source)
+          PY
+      - run: |
+          python - <<'PY'
+          from streamlit.testing.v1 import AppTest
+          at = AppTest.from_file('app.py', default_timeout=60).run()
+          assert not at.exception, at.exception
+          for page in ['Model comparison','Explainability','Stability & cost','Research files','About','Live analyzer']:
+              at.sidebar.radio[0].set_value(page).run()
+              assert not at.exception, at.exception
+              assert not at.error, at.error
+          at.button[0].click().run(timeout=60)
+          assert not at.exception, at.exception
+          assert not at.error, at.error
+          PY

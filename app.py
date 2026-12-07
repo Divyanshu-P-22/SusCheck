@@ -13,8 +13,8 @@ def load_predictor():
 
 @st.cache_data
 def load_research():
-    return (json.loads((ARTIFACTS / 'feature_schema.json').read_text()),
-            json.loads((ARTIFACTS / 'results.json').read_text()))
+    return (json.loads((ARTIFACTS / 'feature_schema.json').read_text(encoding='utf-8')),
+            json.loads((ARTIFACTS / 'results.json').read_text(encoding='utf-8')))
 
 schema, research = load_research()
 metrics = pd.DataFrame(research['test_metrics'])
@@ -72,18 +72,31 @@ elif page == 'Live analyzer':
             with st.spinner('Running inference and explanation…'):
                 result = predictor.predict(frame)
                 explanation, desc = predictor.explain(frame, method)
-            st.dataframe(result, hide_index=True, column_config={'Malware probability': st.column_config.NumberColumn(format='%.4f')}, width='stretch')
-            st.caption('Model-estimated probabilities, not certainty. SVC probability estimates may disagree with its class prediction.')
-            if result['Prediction'].nunique() > 1:
-                st.warning('Models disagree. Review the result rather than trusting a single classifier.')
-            st.subheader('Live local explanation')
-            st.caption(desc + ' Positive values support a higher malware score; negative values support a lower score.')
-            st.bar_chart(explanation.head(10).set_index('Feature')['Contribution'], horizontal=True)
-            st.dataframe(explanation, hide_index=True, width='stretch')
-            st.download_button('Download predictions', result.to_csv(index=False), 'predictions.csv', 'text/csv')
-            st.download_button('Download local explanation', explanation.to_csv(index=False), 'local_explanation.csv', 'text/csv')
+            st.session_state['live_analysis'] = {
+                'mode': mode,
+                'method': method,
+                'result': result,
+                'explanation': explanation,
+                'desc': desc,
+            }
         except Exception as e:
+            st.session_state.pop('live_analysis', None)
             st.error(f'Analysis failed: {e}')
+    analysis = st.session_state.get('live_analysis')
+    if analysis and analysis['mode'] == mode and analysis['method'] == method:
+        result = analysis['result']
+        explanation = analysis['explanation']
+        desc = analysis['desc']
+        st.dataframe(result, hide_index=True, column_config={'Malware probability': st.column_config.NumberColumn(format='%.4f')}, width='stretch')
+        st.caption('Model-estimated probabilities, not certainty. SVC probability estimates may disagree with its class prediction.')
+        if result['Prediction'].nunique() > 1:
+            st.warning('Models disagree. Review the result rather than trusting a single classifier.')
+        st.subheader('Live local explanation')
+        st.caption(desc + ' Positive values support a higher malware score; negative values support a lower score.')
+        st.bar_chart(explanation.head(10).set_index('Feature')['Contribution'], horizontal=True)
+        st.dataframe(explanation, hide_index=True, width='stretch')
+        st.download_button('Download predictions', result.to_csv(index=False), 'predictions.csv', 'text/csv')
+        st.download_button('Download local explanation', explanation.to_csv(index=False), 'local_explanation.csv', 'text/csv')
 elif page == 'Model comparison':
     st.subheader('Independent test evaluation')
     st.dataframe(metrics, hide_index=True, width='stretch')

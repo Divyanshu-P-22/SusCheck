@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.streamlit/secrets.toml
+*.exe
+*.dll
+*.zip
+.ipynb_checkpoints/
+
+suscheck_training_runs/

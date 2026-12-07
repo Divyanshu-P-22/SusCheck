@@ -14,7 +14,7 @@ class Predictor:
     def __init__(self):
         if sklearn.__version__ != '1.6.1':
             raise RuntimeError(f'Expected scikit-learn 1.6.1, found {sklearn.__version__}. Install requirements.txt.')
-        self.schema = json.loads((ARTIFACTS / 'feature_schema.json').read_text())
+        self.schema = json.loads((ARTIFACTS / 'feature_schema.json').read_text(encoding='utf-8'))
         self.features = self.schema['active_features']
         self.models = joblib.load(ARTIFACTS / 'models.joblib')
         self.imputer = joblib.load(ARTIFACTS / 'imputer.joblib')
